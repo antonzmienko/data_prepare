@@ -1,5 +1,5 @@
 [project]
-name = "final-work"
+name = "prepare"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-final-work = "final_work:main"
+prepare = "prepare:main"
 
 [build-system]
 requires = ["uv_build>=0.12.17,<0.13.0"]
