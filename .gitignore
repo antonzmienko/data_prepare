@@ -4,3 +4,4 @@ __pycache__/
 # datasets: keep folder, ignore data files
 datasets/*
 !datasets/.gitkeep
+.idea
