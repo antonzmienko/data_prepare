@@ -2,7 +2,8 @@ from pathlib import Path
 
 DATASET_PATH = Path(__file__).resolve().parents[2] / "datasets" / "autokz2019.csv"
 DATASETS_DIR = DATASET_PATH.parent
-OUTPUT_FILENAME_TEMPLATE = "step1_autokz2019_prepared_{timestamp}.csv"
+OUTPUT_FILENAME_STEP1 = "step1.csv"
+OUTPUT_FILENAME_STEP2 = "step2.csv"
 
 COL_YEAR = "year"
 COL_MONTH = "month"

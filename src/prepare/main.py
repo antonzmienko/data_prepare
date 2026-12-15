@@ -1,12 +1,11 @@
-from datetime import datetime
-
 import pandas as pd
 import argparse
 
 from prepare.constants import (
     DATASET_PATH,
     DATASETS_DIR,
-    OUTPUT_FILENAME_TEMPLATE,
+    OUTPUT_FILENAME_STEP1,
+    OUTPUT_FILENAME_STEP2,
     REQUIRED_COLUMNS,
     COLUMN_RENAME,
     PRIMARY_STEP_NAME,
@@ -48,8 +47,7 @@ def primary_prepare():
     data = data.drop_duplicates()
 
     # сохранение в csv
-    timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
-    output_path = DATASETS_DIR / OUTPUT_FILENAME_TEMPLATE.format(timestamp=timestamp)
+    output_path = DATASETS_DIR / OUTPUT_FILENAME_STEP1
     data.to_csv(path_or_buf=output_path, sep=";", index=False)
 
     print(f"Этап {PRIMARY_STEP_NAME}: Файл подготовлен и сохранен в ", output_path)
@@ -106,7 +104,9 @@ def main() -> None:
         data = to_transmission(data)
         data = to_final_types(data)
 
-        print(data.info())
+        output_path = DATASETS_DIR / OUTPUT_FILENAME_STEP2
+        data.to_csv(path_or_buf=output_path, sep=";", index=False)
+        print(f"Этап secondary: Файл подготовлен и сохранен в ", output_path)
 
     else:
         print(f"Этап {step} не найден")
