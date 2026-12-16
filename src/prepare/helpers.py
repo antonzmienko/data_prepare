@@ -1,3 +1,5 @@
+from collections import defaultdict, deque
+
 import pandas as pd
 
 from prepare.constants import (
@@ -14,6 +16,9 @@ from prepare.constants import (
     COL_DRIVE_TYPE,
     COL_REGION,
     COL_OBLAST,
+    COL_QUANTITY,
+    COL_PRICE_USD,
+    COL_SALE_USD,
     COUNTRY_TO_ALPHA3,
     FUEL_TYPE_TO_CODE,
     DRIVE_TYPE_TO_CODE,
@@ -151,3 +156,47 @@ def to_final_types(data: pd.DataFrame) -> pd.DataFrame:
     data[COL_SALE_DATE] = pd.to_datetime(data[COL_SALE_DATE])
     data[CATEGORY_COLUMNS] = data[CATEGORY_COLUMNS].astype("category")
     return data
+
+#Удаляет возвраты и покупки по ним
+def remove_returns(data: pd.DataFrame) -> pd.DataFrame:
+    numeric_cols = [COL_QUANTITY, COL_PRICE_USD, COL_SALE_USD]
+    is_return = (data[numeric_cols] < 0).any(axis=1)
+    assert isinstance(is_return, pd.Series)
+
+    returns = data[is_return]
+    if returns.empty:
+        print("Этап secondary: возвратов не найдено")
+        return data.copy()
+
+    excluded_cols = {
+        COL_QUANTITY,
+        COL_PRICE_USD,
+        COL_SALE_USD,
+        COL_YEAR,
+        COL_MONTH,
+        COL_SALE_DATE,
+    }
+    match_cols = [col for col in data.columns if col not in excluded_cols]
+
+    def make_key(row_values: tuple) -> tuple:
+        return tuple(None if pd.isna(v) else v for v in row_values)
+
+    candidates = data[~is_return]
+    candidates_by_key: dict[tuple, deque] = defaultdict(deque)
+    for idx, values in zip(candidates.index, candidates[match_cols].itertuples(index=False, name=None)):
+        candidates_by_key[make_key(values)].append(idx)
+
+    indices_to_drop = []
+    for return_idx, values in zip(returns.index, returns[match_cols].itertuples(index=False, name=None)):
+        matching_indices = candidates_by_key.get(make_key(values))
+        if matching_indices:
+            sale_idx = matching_indices.popleft()
+            indices_to_drop.extend((return_idx, sale_idx))
+
+    matched_pairs = len(indices_to_drop) // 2
+    unmatched_returns = len(returns) - matched_pairs
+    print(
+        f"Этап secondary: удалено пар возврат/продажа — {matched_pairs}, "
+        f"несопоставленных возвратов — {unmatched_returns}"
+    )
+    return data.drop(index=indices_to_drop)

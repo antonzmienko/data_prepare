@@ -23,6 +23,7 @@ from prepare.helpers import (
     to_company,
     to_transmission,
     to_final_types,
+    remove_returns,
 )
 
 
@@ -78,6 +79,7 @@ def main() -> None:
 
     if step == "primary":
         file_path = primary_prepare()
+        return
     if step == "secondary":
         if path is None:
             print("Укажите путь к файлу")
@@ -96,18 +98,16 @@ def main() -> None:
 
         data = to_engine_volume(data)
         data = to_region_and_oblast(data)
-
-        # ToDo возможно что то нужно сделать с аномалиями в числах
-
         data = to_sale_date(data)
         data = to_company(data)
         data = to_transmission(data)
+        data = remove_returns(data)
         data = to_final_types(data)
 
         output_path = DATASETS_DIR / OUTPUT_FILENAME_STEP2
         data.to_csv(path_or_buf=output_path, sep=";", index=False)
         print(f"Этап secondary: Файл подготовлен и сохранен в ", output_path)
-
+        return
     else:
         print(f"Этап {step} не найден")
         return
