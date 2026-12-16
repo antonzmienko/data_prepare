@@ -12,6 +12,7 @@ from prepare.constants import (
     COL_QUANTITY,
     COL_PRICE_USD,
     COL_SALE_USD,
+    COL_MANUFACTURE_YEAR,
 )
 from prepare.helpers import (
     to_country_code,
@@ -88,11 +89,15 @@ def main() -> None:
         data = to_country_code(data)
         data = to_fuel_type(data)
         data = to_drive_type(data)
-        cols = [COL_QUANTITY, COL_PRICE_USD, COL_SALE_USD]
+        cols = [COL_QUANTITY, COL_PRICE_USD, COL_SALE_USD, COL_MANUFACTURE_YEAR]
         data[cols] = (
            data[cols]
            .astype(str)
-           .apply(lambda s: s.str.replace(",", ".", regex=False))
+           .apply(
+               lambda s: s.str.replace("\u00a0", "", regex=False)
+               .str.replace(r"\s+", "", regex=True)
+               .str.replace(",", ".", regex=False)
+           )
            .apply(pd.to_numeric, errors="coerce")
         )
 
