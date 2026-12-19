@@ -1,118 +1,118 @@
-import pandas as pd
 import argparse
 
+import pandas as pd
+
 from prepare.constants import (
+    COLUMN_RENAME,
+    CSV_DECIMAL,
+    CSV_SEP,
     DATASET_PATH,
     DATASETS_DIR,
     OUTPUT_FILENAME_STEP1,
     OUTPUT_FILENAME_STEP2,
-    REQUIRED_COLUMNS,
-    COLUMN_RENAME,
     PRIMARY_STEP_NAME,
-    COL_QUANTITY,
-    COL_PRICE_USD,
-    COL_SALE_USD,
-    COL_MANUFACTURE_YEAR,
+    REQUIRED_COLUMNS,
+    SECONDARY_STEP_NAME,
 )
 from prepare.helpers import (
+    drop_invalid_sales,
+    drop_unused_columns,
+    remove_returns,
+    repair_shifted_vehicle_fields,
+    to_company,
     to_country_code,
-    to_fuel_type,
     to_drive_type,
     to_engine_volume,
+    to_final_types,
+    to_fuel_type,
+    to_numeric_fields,
     to_region_and_oblast,
     to_sale_date,
-    to_company,
     to_transmission,
-    to_final_types,
-    remove_returns,
 )
 
 
-def primary_prepare():
-    data = pd.read_csv(DATASET_PATH, sep=";")
+def primary_prepare() -> str:
+    data = pd.read_csv(DATASET_PATH, sep=CSV_SEP, decimal=CSV_DECIMAL)
 
-    # оставляем только нужные столбцы
     data = data[REQUIRED_COLUMNS]
-
-    # переименование столбцов на латиницу
     data = data.rename(columns=COLUMN_RENAME)
 
-    # удаляем пустые строки
     object_columns = data.select_dtypes(include=["object", "string"]).columns
     data[object_columns] = data[object_columns].replace(r"^\s*$", pd.NA, regex=True)
     empty_rows = data.isna().all(axis=1).sum()
-    print(f"Этап {PRIMARY_STEP_NAME}: Пустых строк - {empty_rows}")
+    print(f"Этап {PRIMARY_STEP_NAME}: пустых строк — {empty_rows}")
     data = data.dropna(how="all")
 
-    # удаляем дубликаты
-    print(f"Этап {PRIMARY_STEP_NAME}: Дубликатов - {data.duplicated().sum()}")
+    # Дубликаты ищем до удаления столбцов, иначе разные сделки могут схлопнуться.
+    duplicates = int(data.duplicated().sum())
+    print(f"Этап {PRIMARY_STEP_NAME}: дубликатов — {duplicates}")
     data = data.drop_duplicates()
+    data = drop_unused_columns(data)
 
-    # сохранение в csv
     output_path = DATASETS_DIR / OUTPUT_FILENAME_STEP1
-    data.to_csv(path_or_buf=output_path, sep=";", index=False)
+    data.to_csv(path_or_buf=output_path, sep=CSV_SEP, index=False)
+    print(f"Этап {PRIMARY_STEP_NAME}: файл сохранён в {output_path}")
+    return output_path
 
-    print(f"Этап {PRIMARY_STEP_NAME}: Файл подготовлен и сохранен в ", output_path)
 
+def secondary_prepare(path) -> str:
+    data = pd.read_csv(
+        path,
+        sep=CSV_SEP,
+        decimal=CSV_DECIMAL,
+        keep_default_na=False,
+        na_values=[""],
+    )
+    data = drop_unused_columns(data)
+    data = repair_shifted_vehicle_fields(data)
+    data = to_country_code(data)
+    data = to_fuel_type(data)
+    data = to_drive_type(data)
+    data = to_numeric_fields(data)
+    data = to_engine_volume(data)
+    data = to_region_and_oblast(data)
+    data = to_sale_date(data)
+    data = to_company(data)
+    data = to_transmission(data)
+    data = remove_returns(data)
+    data = drop_invalid_sales(data)
+    data = to_final_types(data)
+
+    output_path = DATASETS_DIR / OUTPUT_FILENAME_STEP2
+    data.to_csv(path_or_buf=output_path, sep=CSV_SEP, index=False)
+    print(f"Этап {SECONDARY_STEP_NAME}: файл сохранён в {output_path}")
     return output_path
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Подготовка датасета")
+    parser = argparse.ArgumentParser(description="Подготовка датасета продаж автомобилей")
     parser.add_argument(
         "--step",
         "-s",
         type=str,
-        default=None,
-        help="Этап подготовки датасета",
+        default="full",
+        help="Этап подготовки: primary, secondary или full",
     )
     parser.add_argument(
         "--path",
         "-p",
         type=str,
         default=None,
-        help="Путь к файлу",
+        help="Путь к файлу для этапа secondary",
     )
-
     args = parser.parse_args()
-    step = args.step
-    path = args.path
 
-    if step == "primary":
-        file_path = primary_prepare()
+    if args.step == "primary":
+        primary_prepare()
         return
-    if step == "secondary":
-        if path is None:
-            print("Укажите путь к файлу")
-            return
-        data = pd.read_csv(path, sep=";")
-        data = to_country_code(data)
-        data = to_fuel_type(data)
-        data = to_drive_type(data)
-        cols = [COL_QUANTITY, COL_PRICE_USD, COL_SALE_USD, COL_MANUFACTURE_YEAR]
-        data[cols] = (
-           data[cols]
-           .astype(str)
-           .apply(
-               lambda s: s.str.replace("\u00a0", "", regex=False)
-               .str.replace(r"\s+", "", regex=True)
-               .str.replace(",", ".", regex=False)
-           )
-           .apply(pd.to_numeric, errors="coerce")
-        )
+    if args.step == "secondary":
+        path = args.path or (DATASETS_DIR / OUTPUT_FILENAME_STEP1)
+        secondary_prepare(path)
+        return
+    if args.step == "full":
+        step1_path = primary_prepare()
+        secondary_prepare(step1_path)
+        return
 
-        data = to_engine_volume(data)
-        data = to_region_and_oblast(data)
-        data = to_sale_date(data)
-        data = to_company(data)
-        data = to_transmission(data)
-        data = remove_returns(data)
-        data = to_final_types(data)
-
-        output_path = DATASETS_DIR / OUTPUT_FILENAME_STEP2
-        data.to_csv(path_or_buf=output_path, sep=";", index=False)
-        print(f"Этап secondary: Файл подготовлен и сохранен в ", output_path)
-        return
-    else:
-        print(f"Этап {step} не найден")
-        return
+    print(f"Этап {args.step} не найден")

@@ -4,6 +4,8 @@ DATASET_PATH = Path(__file__).resolve().parents[2] / "datasets" / "autokz2019.cs
 DATASETS_DIR = DATASET_PATH.parent
 OUTPUT_FILENAME_STEP1 = "step1.csv"
 OUTPUT_FILENAME_STEP2 = "step2.csv"
+CSV_SEP = ";"
+CSV_DECIMAL = ","
 
 COL_YEAR = "year"
 COL_MONTH = "month"
@@ -62,7 +64,18 @@ COLUMN_RENAME = {
 
 REQUIRED_COLUMNS = list(COLUMN_RENAME.keys())
 
+UNUSED_COLUMNS = [
+    COL_MODIFICATION,
+    COL_SEGMENT,
+    COL_DEALER_NAME,
+    COL_CLIENT_TYPE,
+    COL_PAYMENT_FORM,
+    COL_SEGMENTATION_ENG,
+    COL_PRODUCTION_LOCALIZATION,
+]
+
 PRIMARY_STEP_NAME = "primary"
+SECONDARY_STEP_NAME = "secondary"
 
 COUNTRY_TO_ALPHA3 = {
     "Германия": "DEU",

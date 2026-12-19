@@ -5,3 +5,5 @@ __pycache__/
 datasets/*
 !datasets/.gitkeep
 .idea
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
